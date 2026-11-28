@@ -69,7 +69,7 @@ function loginView(mode = 'login') {
   };
   const friendly = e => /rate limit/i.test(e?.message || '') ? t('rateLimit') : /already registered/i.test(e?.message || '') ? t('alreadyReg') : /invalid login/i.test(e?.message || '') ? t('badLogin') : errText(e);
   $('af').onsubmit = async e => {
-    e.preventDefault(); email = $('aEmail').value.trim(); if (!email) return;
+    e.preventDefault(); email = $('aEmail').value.trim().toLowerCase(); if (!email) return;
     if (mode !== 'forgot' && $('aPw').value.length < 6) return msg(m, t('pwShort'));
     if (mode === 'register' && $('aPw').value !== $('aPw2').value) return msg(m, t('pwMismatch'));
     $('aBtn').disabled = true;
@@ -95,14 +95,14 @@ function loginView(mode = 'login') {
   };
   $('cf').onsubmit = async e => {
     e.preventDefault();
-    const token = $('cCode').value.trim(); if (!token) return msg(m, t('code'));
+    const token = $('cCode').value.replace(/\s|-/g, ''); if (!token) return msg(m, t('code'));
     if (mode === 'forgot') {
       if ($('cPw').value.length < 6) return msg(m, t('pwShort'));
       if ($('cPw').value !== $('cPw2').value) return msg(m, t('pwMismatch'));
     }
     $('cBtn').disabled = true;
     const { error } = await sb.auth.verifyOtp({ email, token, type: mode === 'register' ? 'signup' : 'recovery' });
-    if (error) { $('cBtn').disabled = false; return msg(m, t('badCode') + friendly(error)); }
+    if (error) { $('cBtn').disabled = false; return msg(m, /expired|invalid/i.test(error.message || '') ? t('codeExpired') : t('badCode') + friendly(error)); }
     if (mode === 'forgot') {
       const { error: e2 } = await sb.auth.updateUser({ password: $('cPw').value });
       if (e2) { $('cBtn').disabled = false; return msg(m, friendly(e2)); }
