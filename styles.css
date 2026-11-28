@@ -102,3 +102,13 @@ details summary{cursor:pointer;min-height:32px}
 .hrs{display:flex;gap:10px;align-items:flex-end}.hrs-l{margin:0;font-size:12px;color:var(--mute);font-weight:500}.hrs-l input{display:block;margin-top:2px}.hrs-t{display:flex;flex-direction:column;font-size:12px;color:var(--mute);white-space:nowrap}.hrs-t b{font:700 18px Oswald,sans-serif;color:var(--ink);line-height:38px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}.tabs .tab{background:none;color:var(--mute);border-radius:8px 8px 0 0;font-weight:500;min-height:42px}.tabs .tab.on{color:var(--or);border-bottom:3px solid var(--or);font-weight:700}
 input[type=password]{width:100%;font:16px "Noto Sans SC",sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+/* 手机：第一行是网站名 + 语言 + 登录，第二行是可左右滑动的导航 */
+@media(max-width:700px){
+  .top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;padding:8px 12px 0}
+  .brand{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  nav{grid-row:2;grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -12px;padding:0 8px 6px;gap:2px}
+  nav::-webkit-scrollbar{display:none}
+  nav a{flex:none;white-space:nowrap;padding:8px 12px}
+  .auth span{display:none}
+  .lang{min-width:44px;padding:0 8px}
+}
