@@ -275,7 +275,7 @@ async function loadArchive() {
   const get = date => { if (!map.has(date)) map.set(date, { date, num: null, aylus: [], own: [], photos: [] }); return map.get(date); };
   for (const g of groupByDate(ay.x)) { const e = get(g.date); e.num = g.num; e.aylus = g.posts; g.posts.forEach(p => p.photos.forEach(f => e.photos.push({ ...f, src: 'aylus', post: p.id }))); }
   for (const r of own.data || []) if (r.events) { const e = get(r.events.event_date); e.own.push(r); e.num ??= r.events.round; }
-  for (const p of ph.data || []) { const d = p.events?.event_date || String(p.created_at).slice(0, 10); const e = get(d); if (p.events) e.num ??= p.events.round; const u = photoUrl(p.path); e.photos.push({ full: u, thumb: u, caption: p.caption, src: 'own' }); }
+  for (const p of ph.data || []) { const d = p.events?.event_date || String(p.created_at).slice(0, 10); const e = get(d); if (p.events) e.num ??= p.events.round; const u = photoUrl(p.path); e.photos.push({ full: u, thumb: u, mid: u, caption: p.caption, src: 'own' }); }
   return { ok: ay.ok, events: [...map.values()].sort((x, y) => y.date.localeCompare(x.date)) };
 }
 const evLabel = e => `${fmtDate(e.date)}${e.num ? ' · ' + t('nth', e.date.slice(0, 4), e.num) : ''}`;
@@ -315,6 +315,7 @@ async function photosView() {
     let k = 0;
     app.innerHTML = `<section class="band"><div class="wrap"><h2>${t('photos')}</h2>
       <p class="muted">${t('photosIntro')}${ok ? '' : ' ' + t('aylusDown')}</p>
+      <p><a href="#/memories"><button>${t('memBtn')}</button></a></p>
       ${filterBar(all, photoFilter, true)}
       <p class="muted">${esc(t('photoCount', shown.length, flat.length))}</p>
       ${shown.length ? shown.map(e => `<div class="evgroup"><h3>${esc(evLabel(e))}${reportHref(e) ? ` <a class="sm-link" href="${reportHref(e)}">${t('readReport')}</a>` : ''}</h3>
@@ -324,6 +325,62 @@ async function photosView() {
     app.querySelectorAll('.gallery img').forEach(img => img.onclick = () => lightbox(flat, +img.dataset.i));
   };
   render();
+}
+
+// 回忆模式：按时间从早到晚滚动浏览。每次活动的日期卡片“钉”在屏幕上，照片滚进视野时淡入。
+let memObserver = null;
+async function memoriesView() {
+  app.innerHTML = `<section class="band"><div class="wrap"><p class="muted">${t('loadingArchive')}</p></div></section>`;
+  const { events } = await loadArchive();
+  const evs = events.filter(e => e.photos.length).slice().reverse();
+  const total = evs.reduce((n, e) => n + e.photos.length, 0);
+  if (!evs.length) { app.innerHTML = `<section class="band"><div class="wrap"><p>${t('noPhotos')}</p></div></section>`; return; }
+  let k = 0; const flat = [];
+  const sections = evs.map((e, si) => {
+    const pics = e.photos.map((p, j) => { flat.push({ ...p, label: evLabel(e) }); return `<figure class="mem-pic r${j % 3}"><img loading="lazy" data-i="${k++}" src="${esc(p.mid || p.full)}" alt="${esc(p.caption || t('photoAlt'))}">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`; }).join('');
+    const newYear = si === 0 || evs[si - 1].date.slice(0, 4) !== e.date.slice(0, 4);
+    return `${newYear ? `<div class="mem-year reveal">${esc(e.date.slice(0, 4))}</div>` : ''}
+      <section class="mem-ev" data-date="${esc(e.date)}">
+        <div class="mem-pin"><div class="mem-card">
+          <div class="mem-n">${e.num ? esc(t('nth', e.date.slice(0, 4), e.num)) : esc(e.date.slice(0, 4))}</div>
+          <div class="mem-d">${esc(fmtDate(e.date))}</div>
+          <div class="mem-c">${esc(t('memCount', e.photos.length))}</div>
+          ${reportHref(e) ? `<a href="${reportHref(e)}">${t('readReport')}</a>` : ''}
+        </div></div>
+        <div class="mem-pics">${pics}</div>
+      </section>`;
+  }).join('');
+  app.innerHTML = `<div class="mem">
+    <header class="mem-hero"><div class="wrap"><p><a href="#/photos">← ${t('photos')}</a></p>
+      <h1>${t('memTitle')}</h1>
+      <p class="mem-sub">${esc(t('memSub', fmtDate(evs[0].date), fmtDate(evs[evs.length - 1].date), evs.length, total))}</p>
+      <p class="mem-hint">${t('memHint')} ↓</p></div></header>
+    ${sections}
+    <footer class="mem-end reveal"><p>${t('memEnd')}</p><p><a href="#/"><button>${t('memNext')}</button></a> <a href="#/photos"><button class="ghost">${t('photos')}</button></a></p></footer>
+    <div class="mem-bar" aria-hidden="true"><div id="memProg"></div><span id="memNow"></span></div>
+  </div>`;
+  document.documentElement.style.setProperty('--hdr', (document.querySelector('.top')?.offsetHeight || 56) + 'px');
+  // 照片进入视野时淡入 + 上移 + 放大
+  memObserver?.disconnect();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const items = app.querySelectorAll('.mem-pic, .reveal, .mem-card');
+  if (reduce || !('IntersectionObserver' in window)) items.forEach(x => x.classList.add('in'));
+  else {
+    memObserver = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); memObserver.unobserve(en.target); } }), { rootMargin: '0px 0px -12% 0px', threshold: 0.12 });
+    items.forEach(x => memObserver.observe(x));
+  }
+  // 底部进度条和当前日期
+  const prog = $('memProg'), now = $('memNow'), secs = [...app.querySelectorAll('.mem-ev')];
+  const onScroll = () => {
+    if (!document.body.contains(prog)) { removeEventListener('scroll', onScroll); return; }
+    const h = document.documentElement.scrollHeight - innerHeight;
+    prog.style.width = (h > 0 ? Math.min(100, scrollY / h * 100) : 0) + '%';
+    const cur = secs.filter(x => x.getBoundingClientRect().top < innerHeight * 0.5).pop();
+    now.textContent = cur ? fmtDate(cur.dataset.date) : '';
+  };
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  app.querySelectorAll('.mem-pic img').forEach(img => img.onclick = () => lightbox(flat, +img.dataset.i));
+  scrollTo(0, 0);
 }
 
 const reportFilter = { y: '', m: '', e: '' };
@@ -594,6 +651,7 @@ async function route() {
   try {
     if (h === '#/login') return loginView();
     if (h === '#/photos') return await photosView();
+    if (h === '#/memories') return await memoriesView();
     if (h === '#/reports') return await reportsView();
     if (h.startsWith('#/report/')) return await reportView(h.split('/')[2]);
     if (h === '#/hours') return await hoursView();

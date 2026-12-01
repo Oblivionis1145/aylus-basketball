@@ -2,7 +2,7 @@
 // 每次打开网站都会读取最新文章，所以 AYLUS 上新发的报告会自动出现。
 const API = 'https://aylus.org/wp-json/wp/v2/posts';
 export const START = '2025-10-04'; // 从第 14 次（2025-10-05 中秋野餐）开始
-const CACHE_KEY = 'aylusPosts.v1', CACHE_MS = 20 * 60e3;
+const CACHE_KEY = 'aylusPosts.v2', CACHE_MS = 20 * 60e3;
 
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 const WORDS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
@@ -55,7 +55,8 @@ function images(doc) {
     const full = img.getAttribute('src') || '';
     const set = (img.getAttribute('srcset') || '').split(',').map(x => x.trim().split(/\s+/)).filter(x => x[0] && /^\d+w$/.test(x[1] || '')).map(([u, w]) => ({ u, w: parseInt(w, 10) }));
     const thumb = set.filter(x => x.w >= 300).sort((a, b) => a.w - b.w)[0]?.u || full;
-    return { full, thumb };
+    const mid = set.filter(x => x.w >= 700).sort((a, b) => a.w - b.w)[0]?.u || full;
+    return { full, thumb, mid };
   }).filter(i => i.full.startsWith('https://'));
 }
 
